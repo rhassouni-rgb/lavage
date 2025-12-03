@@ -1,0 +1,270 @@
+{% extends "admin/change_list.html" %}
+{% load i18n static %}
+
+{% block content_title %}
+    <h1 class="text-dark" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;"> 
+        <i class="fas fa-tachometer-alt text-primary"></i> {% trans "مركز القيادة والعمليات" %} 
+    </h1>
+{% endblock %}
+
+{% block result_list %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <div class="row mb-4">
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-white shadow-sm border-left border-info" style="border-left-width: 5px;">
+                <div class="inner p-3">
+                    <h3 class="text-info">{{ stats.total_revenue }} <sup style="font-size: 15px">DA</sup></h3>
+                    <p class="text-muted font-weight-bold">{% trans "الإيراد اليومي" %}</p>
+                </div>
+                <div class="icon text-info" style="opacity: 0.1;"><i class="fas fa-cash-register"></i></div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-white shadow-sm border-left border-success" style="border-left-width: 5px;">
+                <div class="inner p-3">
+                    <h3 class="text-success">{{ stats.profit }} <sup style="font-size: 15px">DA</sup></h3>
+                    <p class="text-muted font-weight-bold mb-1">{% trans "صافي الربح (اليوم)" %}</p>
+                    
+                    <div class="d-flex justify-content-between text-success small pt-2" style="border-top: 1px solid #eee;">
+                        <span><i class="fas fa-calendar-alt"></i> {% trans "شهر" %}: <b>{{ stats.profit_month }}</b></span>
+                        <span><i class="fas fa-calendar-check"></i> {% trans "سنة" %}: <b>{{ stats.profit_year }}</b></span>
+                    </div>
+                </div>
+                <div class="icon text-success" style="opacity: 0.1;"><i class="fas fa-trophy"></i></div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-white shadow-sm border-left border-warning" style="border-left-width: 5px;">
+                <div class="inner p-3">
+                    <h3 class="text-warning">{{ stats.total_commission }} <sup style="font-size: 15px">DA</sup></h3>
+                    <p class="text-muted font-weight-bold">{% trans "رواتب العمال" %}</p>
+                </div>
+                <div class="icon text-warning" style="opacity: 0.1;"><i class="fas fa-users"></i></div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-white shadow-sm border-left border-danger" style="border-left-width: 5px;">
+                <div class="inner p-3">
+                    <h3 class="text-danger">{{ stats.pending_jobs }}</h3>
+                    <p class="text-muted font-weight-bold">{% trans "قيد الغسيل" %}</p>
+                </div>
+                <div class="icon text-danger" style="opacity: 0.1;"><i class="fas fa-spinner fa-spin"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-7">
+            <div class="card shadow-lg border-0" style="border-radius: 15px; overflow: hidden;">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h3 class="card-title text-dark font-weight-bold">
+                        <i class="fas fa-chart-line text-primary mr-2"></i> {% trans "تحليل الأداء المالي (الأسبوعي)" %}
+                    </h3>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
+                    </div>
+                </div>
+                <div class="card-body px-2">
+                    <div style="position: relative; height: 350px;">
+                        <canvas id="profitChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card shadow-lg border-0" style="border-radius: 15px;">
+                <div class="card-header bg-gradient-success text-white" style="border-radius: 15px 15px 0 0;">
+                    <h3 class="card-title"><i class="fas fa-bolt"></i> {% trans "تسجيل فوري (KASHIR)" %}</h3>
+                </div>
+                <div class="card-body bg-light">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="quick_add" value="true">
+
+                        <div class="form-group mb-3">
+                            <label class="text-muted small font-weight-bold text-uppercase">1. نوع الخدمة</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for service in services %}
+                                <label style="cursor: pointer; flex: 1; min-width: 30%;">
+                                    <input type="radio" name="service" value="{{ service.id }}" required style="display:none;" onchange="selectCard(this)">
+                                    <div class="selection-card service-card text-center p-2 rounded bg-white shadow-sm border">
+                                        <div style="font-size: 1.2rem;">{{ service.icon }}</div>
+                                        <div style="font-size: 0.8rem; font-weight: bold;">{{ service.name }}</div>
+                                        <div class="text-success small font-weight-bold">{{ service.price }}</div>
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label class="text-muted small font-weight-bold text-uppercase">2. العامل</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for worker in workers %}
+                                <label style="cursor: pointer; flex: 1; min-width: 30%;">
+                                    <input type="radio" name="worker" value="{{ worker.id }}" required style="display:none;" onchange="selectCard(this)">
+                                    <div class="selection-card worker-card text-center p-2 rounded bg-white shadow-sm border">
+                                        <div style="font-size: 1rem;"><i class="fas fa-user-circle text-secondary"></i></div>
+                                        <div style="font-size: 0.8rem; font-weight: bold;">{{ worker.username }}</div>
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="text-muted small font-weight-bold text-uppercase">3. اللوحة</label>
+                            <div class="input-group input-group-lg">
+                                <input type="text" name="plate" class="form-control text-center font-weight-bold" placeholder="12345" style="letter-spacing: 2px;">
+                                <div class="input-group-append">
+                                    <button type="submit" class="btn btn-success shadow">
+                                        <i class="fas fa-paper-plane"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .gap-2 { gap: 8px; }
+        .selection-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; opacity: 0.8; }
+        .selection-card:hover { transform: translateY(-2px); opacity: 1; }
+        
+        input:checked + .selection-card {
+            background-color: #f0fff4 !important;
+            border-color: #28a745 !important;
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+            opacity: 1;
+        }
+    </style>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var ctx = document.getElementById('profitChart').getContext('2d');
+
+            var gradientRevenue = ctx.createLinearGradient(0, 0, 0, 400);
+            gradientRevenue.addColorStop(0, 'rgba(54, 162, 235, 0.6)');
+            gradientRevenue.addColorStop(1, 'rgba(54, 162, 235, 0.0)');
+
+            var gradientProfit = ctx.createLinearGradient(0, 0, 0, 400);
+            gradientProfit.addColorStop(0, 'rgba(75, 192, 192, 0.8)');
+            gradientProfit.addColorStop(1, 'rgba(75, 192, 192, 0.0)');
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: {{ stats.chart_dates|safe }},
+                    datasets: [
+                        {
+                            label: 'إجمالي الدخل',
+                            data: {{ stats.chart_revenues|safe }},
+                            borderColor: '#36a2eb',
+                            backgroundColor: gradientRevenue,
+                            borderWidth: 3,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#36a2eb',
+                            pointRadius: 5,
+                            pointHoverRadius: 8,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'الربح الصافي',
+                            data: {{ stats.chart_profits|safe }},
+                            borderColor: '#2ecc71',
+                            backgroundColor: gradientProfit,
+                            borderWidth: 4,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#2ecc71',
+                            pointRadius: 6,
+                            pointHoverRadius: 10,
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { size: 14, family: "'Segoe UI', sans-serif" }, usePointStyle: true, padding: 20 } },
+                        tooltip: { backgroundColor: 'rgba(0, 0, 0, 0.8)', titleFont: { size: 16 }, bodyFont: { size: 14 }, padding: 12, cornerRadius: 8, displayColors: true }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(200, 200, 200, 0.1)', drawBorder: false }, ticks: { font: { size: 12 }, callback: function(value) { return value + ' DA'; } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 12 } } }
+                    }
+                }
+            });
+
+            // --- إضافة الجرس (Inject Bell) ---
+            function injectBell() {
+                var navbar = document.querySelector('.navbar-nav.ml-auto');
+                if (navbar && !document.getElementById('notif-menu')) {
+                    var li = document.createElement('li');
+                    li.className = 'nav-item dropdown';
+                    li.innerHTML = `
+                        <a class="nav-link" data-toggle="dropdown" href="#" aria-expanded="false" style="position: relative;">
+                            <i class="fas fa-bell fa-lg" style="color: #555;"></i>
+                            <span class="badge badge-danger navbar-badge" id="notif-count" 
+                                  style="display: none; position: absolute; top: -5px; right: -5px; font-size: 0.6rem;">0</span>
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right" id="notif-menu">
+                            <span class="dropdown-item dropdown-header">الإشعارات الجديدة</span>
+                            <div class="dropdown-divider"></div>
+                            <div id="notif-list">
+                                <a href="#" class="dropdown-item text-center text-muted small">جاري التحميل...</a>
+                            </div>
+                        </div>
+                    `;
+                    navbar.insertBefore(li, navbar.firstChild);
+                    
+                    setInterval(updateNotifications, 5000);
+                    updateNotifications();
+                }
+            }
+
+            function updateNotifications() {
+                fetch('/en/api/notifications/') 
+                .then(response => response.json())
+                .then(data => {
+                    const countBadge = document.getElementById('notif-count');
+                    const notifList = document.getElementById('notif-list');
+                    
+                    if (data.count > 0) {
+                        countBadge.innerText = data.count;
+                        countBadge.style.display = 'inline-block';
+                        let html = '';
+                        data.notifications.forEach(notif => {
+                            html += `
+                            <a href="/en/notifications/read/${notif.id}/" class="dropdown-item">
+                                <i class="fas fa-exclamation-circle mr-2 text-danger"></i> 
+                                <span style="font-size: 0.9em; font-weight: bold;">${notif.message}</span>
+                            </a>
+                            <div class="dropdown-divider"></div>`;
+                        });
+                        notifList.innerHTML = html;
+                    } else {
+                        countBadge.style.display = 'none';
+                        notifList.innerHTML = '<span class="dropdown-item text-center text-muted">لا توجد إشعارات</span>';
+                    }
+                }).catch(err => console.log(err));
+            }
+
+            injectBell();
+        });
+    </script>
+
+    {{ block.super }}
+{% endblock %}

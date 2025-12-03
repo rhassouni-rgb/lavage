@@ -1,0 +1,67 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block usertools %}
+<ul class="navbar-nav ml-auto">
+    <li class="nav-item dropdown">
+        <a class="nav-link" data-toggle="dropdown" href="#" aria-expanded="false" style="position: relative;">
+            <i class="fas fa-bell fa-lg"></i>
+            <span class="badge badge-danger navbar-badge" id="notif-count" 
+                  style="display: none; font-size: 0.6rem; position: absolute; top: 0; right: 0;">0</span>
+        </a>
+        
+        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right" id="notif-menu">
+            <span class="dropdown-item dropdown-header">الإشعارات</span>
+            <div class="dropdown-divider"></div>
+            <div id="notif-list">
+                <a href="#" class="dropdown-item text-center text-muted small">جاري التحميل...</a>
+            </div>
+        </div>
+    </li>
+
+    {{ block.super }}
+</ul>
+
+<script>
+    function updateNotifications() {
+        // نستخدم رابط API الذي أنشأناه
+        fetch('/en/api/notifications/') 
+        .then(response => {
+            if (!response.ok) throw new Error("Network response was not ok");
+            return response.json();
+        })
+        .then(data => {
+            const countBadge = document.getElementById('notif-count');
+            const notifList = document.getElementById('notif-list');
+            
+            // 1. تحديث الرقم الأحمر
+            if (data.count > 0) {
+                countBadge.innerText = data.count;
+                countBadge.style.display = 'inline-block';
+                
+                // 2. تحديث القائمة
+                let html = '';
+                data.notifications.forEach(notif => {
+                    html += `
+                    <a href="/en/notifications/read/${notif.id}/" class="dropdown-item">
+                        <i class="fas fa-envelope mr-2 text-primary"></i> 
+                        <span style="font-size: 0.9em;">${notif.message}</span>
+                        <span class="float-right text-muted text-sm">${new Date(notif.created_at).toLocaleTimeString()}</span>
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    `;
+                });
+                notifList.innerHTML = html;
+            } else {
+                countBadge.style.display = 'none';
+                notifList.innerHTML = '<span class="dropdown-item text-center text-muted">لا توجد إشعارات جديدة</span>';
+            }
+        })
+        .catch(error => console.log('Notification Error:', error));
+    }
+
+    // تشغيل عند التحميل وتكرار كل 5 ثواني
+    document.addEventListener("DOMContentLoaded", updateNotifications);
+    setInterval(updateNotifications, 5000);
+</script>
+{% endblock %}
